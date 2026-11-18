@@ -95,6 +95,7 @@ tr:last-child td{border-bottom:none}tr:hover td{background:var(--surface2)}
   <button onclick="tab('totais-drinks')">Totais Bebidas</button>
   <button onclick="tab('fichas')">Fichas Técnicas</button>
   <button onclick="tab('stocks')">Stocks</button>
+  <button onclick="tab('rh')">RH</button>
 </nav>
 <main>
 
@@ -207,6 +208,24 @@ tr:last-child td{border-bottom:none}tr:hover td{background:var(--surface2)}
   <p class="nota" id="stocks-nota"></p>
 </section>
 
+<section id="rh">
+  <div class="grid4" id="rh-cards"></div>
+  <div class="chart-card" style="margin-top:16px">
+    <div class="chart-title">Férias por mês, em dias úteis</div>
+    <div class="chart-wrap tall"><canvas id="c-rh"></canvas></div>
+  </div>
+  <div class="card" style="margin-top:16px">
+    <div class="chart-title" style="padding:14px 16px 0">Colaboradores ativos</div>
+    <div class="tbl-wrap"><table id="rh-table"><thead></thead><tbody id="rh-tbody"></tbody></table></div>
+  </div>
+  <div class="card" style="margin-top:16px">
+    <div class="chart-title" style="padding:14px 16px 0">Mapa de férias por mês (dias úteis)</div>
+    <div class="tbl-wrap"><table id="rh-mapa"><thead></thead><tbody id="rh-mapa-body"></tbody></table></div>
+  </div>
+  <p class="nota" id="dg-estado-rh"></p>
+  <p class="nota" id="rh-nota"></p>
+</section>
+
 <section id="mensal">
   <div class="card"><div class="tbl-wrap"><table><thead><tr><th>Indicador</th><th class="num">Jan</th><th class="num">Fev</th><th class="num">Mar</th><th class="num">Abr</th><th class="num">Mai</th><th class="num">Jun</th><th class="num">Jul</th><th class="num">Ago</th><th class="num">Set</th></tr></thead><tbody id="mensal-tbody"></tbody></table></div></div>
 </section>
@@ -283,6 +302,7 @@ function tab(id){
   if(id==='custos') buildCustos();
   if(id==='fichas') buildFichas();
   if(id==='stocks') buildStocks();
+  if(id==='rh') buildRH();
 }
 
 function buildMonthBar(containerId,callback){
@@ -873,6 +893,67 @@ function buildStocks() {
   const nt = document.getElementById('stocks-nota'); if (nt) nt.textContent = (STOCKS.nota || '') + ' Food cost ajustado = (compras do mês − variação do stock) ÷ vendas totais; usa só os artigos contados e com preço nos dois meses seguidos.';
 }
 
+// ---- RH: colaboradores ativos e mapa de férias (primeiros nomes; sem salários) ----
+let RH = {"ano":2026,"pessoas":[{"n":"Andreia","area":"Cozinha","entrada":"2015-05-04","ferias":["2026-06-22","2026-06-23","2026-06-24","2026-06-25","2026-06-26","2026-06-27","2026-06-28","2026-06-29","2026-06-30","2026-07-01","2026-07-02","2026-07-03","2026-07-04","2026-07-05","2026-07-06","2026-07-23","2026-07-24","2026-07-25","2026-07-26","2026-07-27","2026-07-28","2026-08-19","2026-08-20","2026-08-21","2026-08-22","2026-08-23","2026-08-24","2026-12-30","2026-12-31"],"nota":"férias até 11/01/2027"},{"n":"Miriam","area":"Sala","entrada":"2016-12-02","ferias":["2026-04-03","2026-04-04","2026-04-05","2026-04-06","2026-04-07","2026-04-08","2026-04-09","2026-04-10","2026-04-11","2026-04-12","2026-04-13","2026-04-14","2026-04-15","2026-04-16","2026-09-04","2026-09-05","2026-09-06","2026-09-07","2026-09-08","2026-09-09","2026-09-10","2026-09-11","2026-09-12","2026-09-13","2026-09-14","2026-09-15","2026-09-16","2026-09-17","2026-09-18","2026-09-19","2026-09-20","2026-12-03","2026-12-04","2026-12-05","2026-12-06","2026-12-07","2026-12-08","2026-12-09","2026-12-10","2026-12-11","2026-12-12","2026-12-13"]},{"n":"Romeu","area":"Sala","entrada":"2016-12-02","ferias":["2026-04-03","2026-04-04","2026-04-05","2026-04-06","2026-04-07","2026-04-08","2026-04-09","2026-04-10","2026-04-11","2026-04-12","2026-09-04","2026-09-05","2026-09-06","2026-09-07","2026-09-08","2026-09-09","2026-09-10","2026-09-11","2026-09-12","2026-09-13","2026-09-14","2026-09-15","2026-09-16","2026-09-17","2026-09-18","2026-09-19","2026-09-20","2026-12-03","2026-12-04","2026-12-05","2026-12-06","2026-12-07","2026-12-08","2026-12-09","2026-12-10","2026-12-11","2026-12-12","2026-12-13"]},{"n":"Amadeu","area":"Cozinha","entrada":"2017-02-12","ferias":["2026-06-03","2026-06-04","2026-06-05","2026-06-06","2026-06-07","2026-06-08","2026-06-09","2026-06-10","2026-06-11","2026-08-25","2026-08-26","2026-08-27","2026-08-28","2026-08-29","2026-08-30","2026-08-31","2026-09-01","2026-09-02","2026-09-03","2026-09-04","2026-09-05","2026-09-06","2026-12-01","2026-12-02","2026-12-03","2026-12-04","2026-12-05","2026-12-06","2026-12-07","2026-12-08","2026-12-09","2026-12-10","2026-12-11"]},{"n":"João","area":"Sala","entrada":"2021-05-16","ferias":["2026-08-12","2026-08-13","2026-08-14","2026-08-15","2026-08-16","2026-08-17","2026-08-18","2026-08-19","2026-08-20","2026-08-21","2026-08-22","2026-08-23","2026-08-24","2026-08-25","2026-08-26","2026-08-27","2026-08-28","2026-08-29","2026-08-30","2026-08-31","2026-09-21","2026-09-22","2026-09-23","2026-09-24","2026-09-25","2026-09-26","2026-09-27","2026-09-28","2026-09-29","2026-09-30"]},{"n":"Marco","area":"Sala","entrada":"2021-11-03","ferias":["2026-04-22","2026-04-23","2026-04-24","2026-04-25","2026-04-26","2026-04-27","2026-04-28","2026-04-29","2026-10-26","2026-10-27","2026-10-28","2026-10-29","2026-10-30","2026-11-10","2026-11-11","2026-11-12","2026-11-13","2026-11-14","2026-11-15","2026-11-16","2026-11-17","2026-11-18","2026-11-19","2026-12-14","2026-12-15","2026-12-16","2026-12-17","2026-12-18"]},{"n":"Elsa","area":"Cozinha","entrada":"2022-05-01","ferias":["2026-04-07","2026-04-08","2026-04-09","2026-04-10","2026-04-11","2026-04-12","2026-07-29","2026-07-30","2026-07-31","2026-08-01","2026-08-02","2026-08-03","2026-08-04","2026-08-05","2026-08-06","2026-08-07","2026-08-08","2026-08-09","2026-11-06","2026-11-07","2026-11-08","2026-11-09","2026-11-10","2026-11-11","2026-11-12","2026-11-13","2026-11-14","2026-11-15","2026-11-16","2026-11-17","2026-11-18","2026-11-19"]},{"n":"Luis","area":"Cozinha","entrada":"2023-01-02","ferias":["2026-03-20","2026-03-21","2026-03-22","2026-03-23","2026-03-24","2026-03-25","2026-03-26","2026-03-27","2026-03-28","2026-03-29","2026-03-30","2026-03-31","2026-04-01","2026-04-02","2026-04-03","2026-04-04","2026-04-05","2026-04-06","2026-06-12","2026-06-13","2026-06-14","2026-06-15","2026-07-16","2026-07-17","2026-07-18","2026-07-19","2026-07-20","2026-12-11","2026-12-12","2026-12-13","2026-12-14","2026-12-24","2026-12-25","2026-12-26","2026-12-27","2026-12-28","2026-12-29"]},{"n":"Tiago","area":"Cozinha","entrada":"2023-04-01","ferias":["2026-04-13","2026-04-14","2026-04-15","2026-04-16","2026-04-17","2026-04-18","2026-04-19","2026-04-23","2026-04-24","2026-04-25","2026-04-26","2026-04-27","2026-04-28","2026-04-29","2026-04-30","2026-05-01","2026-05-02","2026-05-03","2026-05-04","2026-05-05","2026-07-08","2026-07-09","2026-07-10","2026-07-11","2026-07-12","2026-07-13","2026-07-14","2026-07-15","2026-12-18","2026-12-19","2026-12-20","2026-12-21","2026-12-22","2026-12-23"]},{"n":"Nilza","area":"Sala","entrada":"2023-11-08","ferias":["2026-02-25","2026-02-26","2026-02-27","2026-02-28","2026-03-01","2026-03-02","2026-03-03","2026-03-04","2026-03-05","2026-03-06","2026-03-07","2026-03-08","2026-06-09","2026-06-10","2026-06-11","2026-06-12","2026-06-13","2026-06-14","2026-06-15","2026-07-28","2026-07-29","2026-07-30","2026-07-31","2026-08-01","2026-08-02","2026-08-03","2026-10-02","2026-10-03","2026-10-04","2026-10-05","2026-10-06","2026-11-27","2026-11-28","2026-11-29","2026-11-30","2026-12-01","2026-12-02"]},{"n":"Paulo","area":"Cozinha","entrada":"2024-10-03","ferias":["2026-04-20","2026-04-21","2026-04-22","2026-08-10","2026-08-11","2026-08-12","2026-08-13","2026-08-14","2026-08-15","2026-08-16","2026-08-17","2026-09-10","2026-09-11","2026-09-12","2026-09-13","2026-09-14","2026-09-15","2026-09-16","2026-09-17","2026-09-18","2026-09-19","2026-09-20","2026-11-23","2026-11-24","2026-11-25","2026-11-26","2026-11-27","2026-11-28","2026-11-29","2026-11-30"]},{"n":"Maria","area":"Cozinha","entrada":"2025-03-03","ferias":["2026-05-11","2026-05-12","2026-05-13","2026-05-14","2026-05-15","2026-05-16","2026-05-17","2026-05-18","2026-05-19","2026-05-20","2026-05-21","2026-05-22","2026-05-23","2026-05-24","2026-05-25","2026-05-26","2026-05-27","2026-05-28","2026-09-21","2026-09-22","2026-09-23","2026-09-24","2026-09-25","2026-09-26","2026-09-27","2026-09-28","2026-12-23","2026-12-24","2026-12-25","2026-12-26","2026-12-27","2026-12-28"]},{"n":"Janette","area":"Cozinha","entrada":"2025-06-04","ferias":["2026-09-29","2026-09-30","2026-10-01","2026-10-02","2026-10-03","2026-10-04","2026-10-05","2026-10-06","2026-10-07","2026-10-08","2026-10-09","2026-10-10","2026-10-11","2026-10-12","2026-10-13","2026-10-14","2026-10-15","2026-10-16","2026-10-17","2026-10-18","2026-10-19","2026-10-20","2026-10-21","2026-10-22","2026-10-23","2026-10-24","2026-10-25","2026-10-26","2026-10-27","2026-10-28","2026-10-29"]},{"n":"Ana Borges","area":"Cozinha","entrada":"2026-07-03","ferias":[]},{"n":"Carlos","area":"Sala","entrada":"2026-07-06","ferias":[]},{"n":"Camila","area":"Sala","entrada":"2026-10-01","ferias":[]}],"por_atribuir":[],"feriados":["2026-01-01","2026-04-03","2026-04-05","2026-04-25","2026-05-01","2026-06-04","2026-06-10","2026-08-15","2026-10-05","2026-11-01","2026-12-01","2026-12-08","2026-12-25"],"nota":"Colaboradores ativos (primeiros nomes). Férias de 2026 a partir dos calendários da cozinha e da sala; baixas e subsídios ignorados. Dias úteis = segunda a sexta, sem os 13 feriados nacionais."};
+let chartRH;
+const MESES_RH = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
+function rhValidos(r) {
+  if (!r || !Array.isArray(r.pessoas) || !r.pessoas.length) return 'sem pessoas';
+  const iso = /^\d{4}-\d{2}-\d{2}$/;
+  if (!r.pessoas.every(p => p && typeof p.n === 'string' && Array.isArray(p.ferias) && p.ferias.every(d => iso.test(d)) && (p.entrada === null || p.entrada === undefined || iso.test(p.entrada)))) return 'pessoas inválidas';
+  return '';
+}
+function rhHoje() { const d = window.__hoje ? new Date(window.__hoje) : new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+function rhConta(p, fer, hoje) {
+  const r = { marc: p.ferias.length, uteis: 0, mes: new Array(12).fill(0), goz: 0 };
+  p.ferias.forEach(d => {
+    const w = new Date(d + 'T12:00:00').getDay(); if (w === 0 || w === 6 || fer.has(d)) return;
+    r.uteis++; r.mes[+d.slice(5, 7) - 1]++; if (d <= hoje) r.goz++;
+  });
+  r.por = r.uteis - r.goz; return r;
+}
+function rhAntig(iso, hoje) {
+  if (!iso) return null; const a = new Date(iso + 'T12:00:00'), b = new Date(hoje + 'T12:00:00');
+  let m = (b.getFullYear() - a.getFullYear()) * 12 + (b.getMonth() - a.getMonth()); if (b.getDate() < a.getDate()) m--; if (m < 0) return null;
+  const y = Math.floor(m / 12), mm = m % 12; return (y ? y + ' a ' : '') + mm + ' m';
+}
+function buildRH() {
+  const fer = new Set(RH.feriados || []), hoje = rhHoje();
+  const linhas = RH.pessoas.map(p => ({ p, c: rhConta(p, fer, hoje), extra: false })).concat((RH.por_atribuir || []).map(p => ({ p, c: rhConta(p, fer, hoje), extra: true })));
+  const act = RH.pessoas.length, coz = RH.pessoas.filter(p => p.area === 'Cozinha').length, sala = RH.pessoas.filter(p => p.area === 'Sala').length;
+  const totU = linhas.reduce((s, l) => s + l.c.uteis, 0), totG = linhas.reduce((s, l) => s + l.c.goz, 0), totP = totU - totG;
+  const porMes = MESES_RH.map((_, i) => linhas.reduce((s, l) => s + l.c.mes[i], 0)); const mx = porMes.indexOf(Math.max(...porMes));
+  const comFer = linhas.filter(l => l.c.uteis > 0).length;
+  const cards = [
+    { label: 'Colaboradores ativos', value: String(act), sub: 'cozinha ' + coz + ' · sala ' + sala + ' · sem área ' + (act - coz - sala), cls: 'accent' },
+    { label: 'Dias úteis de férias marcados (' + RH.ano + ')', value: fmt(totU), sub: 'em ' + comFer + ' pessoas · média ' + fmt(comFer ? totU / comFer : 0, 1) + ' por pessoa', cls: '' },
+    { label: 'Já gozados', value: fmt(totG), sub: (totU ? fmt(100 * totG / totU) : 0) + '% do marcado, até hoje', cls: '' },
+    { label: 'Por gozar', value: fmt(totP), sub: 'mês com mais ausências: ' + MESES_RH[mx] + ' (' + porMes[mx] + ' dias)', cls: '' }
+  ];
+  const cont = document.getElementById('rh-cards'); cont.innerHTML = '';
+  cards.forEach(c => { cont.innerHTML += `<div class="card"><div class="card-label">${c.label}</div><div class="card-value ${c.cls}">${c.value}</div><div class="card-sub">${c.sub}</div></div>`; });
+  const serie = a => MESES_RH.map((_, i) => linhas.filter(l => (l.p.area || 'Outras') === a).reduce((s, l) => s + l.c.mes[i], 0));
+  if (chartRH) chartRH.destroy();
+  chartRH = new Chart(document.getElementById('c-rh'), {
+    type: 'bar',
+    data: { labels: MESES_RH, datasets: [{ label: 'Cozinha', data: serie('Cozinha'), backgroundColor: '#e8ff47', borderRadius: 3 }, { label: 'Sala', data: serie('Sala'), backgroundColor: '#60a5fa', borderRadius: 3 }] },
+    options: { ...CHART_DEFAULTS, scales: { ...CHART_DEFAULTS.scales, x: { ...CHART_DEFAULTS.scales.x, stacked: true }, y: { ...CHART_DEFAULTS.scales.y, stacked: true } } }
+  });
+  document.querySelector('#rh-table thead').innerHTML = '<tr><th>Nome</th><th>Área</th><th>Data de entrada</th><th>Antiguidade</th><th class="num">Dias marcados</th><th class="num">Dias úteis</th><th class="num">Gozados</th><th class="num">Por gozar</th><th>Nota</th></tr>';
+  const tb = document.getElementById('rh-tbody'); tb.innerHTML = '';
+  linhas.forEach(l => {
+    const p = l.p, c = l.c, ent = p.entrada ? p.entrada.slice(8) + '/' + p.entrada.slice(5, 7) + '/' + p.entrada.slice(0, 4) : '<span style="color:var(--muted)">por preencher</span>'; const ant = rhAntig(p.entrada, hoje);
+    tb.innerHTML += `<tr${l.extra ? ' style="font-style:italic"' : ''}><td>${p.n}</td><td>${p.area || '—'}</td><td>${ent}</td><td>${ant || '—'}</td><td class="num">${c.marc || '—'}</td><td class="num">${c.uteis || '—'}</td><td class="num">${c.uteis ? c.goz : '—'}</td><td class="num">${c.uteis ? c.por : '—'}</td><td>${p.nota || ''}</td></tr>`;
+  });
+  document.querySelector('#rh-mapa thead').innerHTML = '<tr><th>Colaborador</th>' + MESES_RH.map(m => `<th class="num">${m}</th>`).join('') + '<th class="num">Total</th></tr>';
+  const mb = document.getElementById('rh-mapa-body'); mb.innerHTML = '';
+  linhas.filter(l => l.c.uteis > 0).forEach(l => {
+    mb.innerHTML += `<tr${l.extra ? ' style="font-style:italic"' : ''}><td>${l.p.n}</td>${l.c.mes.map(v => v ? `<td class="num" style="background:rgba(232,255,71,${Math.min(0.85, 0.12 + v / 22)});color:${v >= 10 ? '#000' : 'inherit'}">${v}</td>` : '<td class="num" style="color:var(--muted)">·</td>').join('')}<td class="num"><b>${l.c.uteis}</b></td></tr>`;
+  });
+  mb.innerHTML += `<tr style="font-weight:600"><td>Total</td>${porMes.map(v => `<td class="num">${v || '·'}</td>`).join('')}<td class="num">${totU}</td></tr>`;
+  const nt = document.getElementById('rh-nota'); if (nt) nt.textContent = (RH.nota || '') + ' Gozados = dias úteis até hoje (' + hoje.slice(8) + '/' + hoje.slice(5, 7) + '/' + hoje.slice(0, 4) + ').';
+}
+
 // ---- DADOS DE GESTÃO (custos e fichas): lidos do GitHub ao abrir; a cópia embutida é só um recurso ----
 const DADOS_GESTAO_URL = 'https://raw.githubusercontent.com/davidpinheiro-7777777/ha-dashboard/main/dados_gestao.json';
 let dadosGestaoEstado = { fonte: 'embutida', versao: '2026-11-06', erro: '' };
@@ -881,7 +962,7 @@ function estadoDadosGestao() {
   const txt = e.fonte === 'GitHub'
     ? 'Dados: GitHub, versão ' + e.versao
     : 'Dados: cópia embutida (versão ' + e.versao + ')' + (e.erro ? ' — não foi possível ler o ficheiro do GitHub: ' + e.erro : '');
-  ['dg-estado-custos', 'dg-estado-fichas', 'dg-estado-stocks'].forEach(id => {
+  ['dg-estado-custos', 'dg-estado-fichas', 'dg-estado-stocks', 'dg-estado-rh'].forEach(id => {
     const el = document.getElementById(id);
     if (el) { el.textContent = txt; el.style.color = e.fonte === 'GitHub' ? '' : 'var(--amber)'; }
   });
@@ -909,10 +990,11 @@ function carregarDadosGestao() {
       if (erro) throw new Error(erro);
       CUSTOS = d.custos; FICHAS = d.fichas;
       if (d.stocks && !stocksValidos(d.stocks)) { STOCKS = d.stocks; }
+      if (d.rh && !rhValidos(d.rh)) { RH = d.rh; }
       selDishFichas = null;
       if (d.meses_live) montarLive(d.meses_live);
       dadosGestaoEstado = { fonte: 'GitHub', versao: d.versao || '?', erro: '' };
-      buildCustos(); buildFichas(); buildStocks(); estadoDadosGestao();
+      buildCustos(); buildFichas(); buildStocks(); buildRH(); estadoDadosGestao();
     })
     .catch(e => { dadosGestaoEstado.erro = String(e && e.message || e); estadoDadosGestao(); });
 }
