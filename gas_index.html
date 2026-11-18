@@ -72,6 +72,10 @@ tr:last-child td{border-bottom:none}tr:hover td{background:var(--surface2)}
 .desvio-total{margin-top:10px;padding-top:10px;border-top:1px solid var(--border);font-size:12px;display:flex;justify-content:space-between}
 .sep{height:1px;background:var(--border);margin:24px 0}
 .nota{font-size:11px;color:var(--muted);margin-top:8px;font-style:italic}
+#rh-tip{position:fixed;z-index:1000;display:none;max-width:340px;background:var(--surface2);border:1px solid var(--accent);border-radius:8px;padding:10px 12px;font-size:12px;line-height:1.55;color:var(--text);pointer-events:none;box-shadow:0 8px 24px rgba(0,0,0,.5);white-space:pre-line}
+#rh-tip b{color:var(--accent);font-weight:500}
+#rh-mapa td[data-tip]{cursor:help}
+#rh-mapa td[data-tip]:hover{outline:1px solid var(--accent);outline-offset:-1px}
 .fch-pills{display:flex;gap:4px;margin-bottom:16px;flex-wrap:wrap}
 .fch-pills button{background:var(--surface);border:1px solid var(--border);color:var(--muted);font-family:var(--mono);font-size:12px;padding:5px 10px;border-radius:5px;cursor:pointer;transition:all .15s}
 .fch-pills button:hover{border-color:var(--accent);color:var(--accent)}
@@ -917,6 +921,34 @@ function rhAntig(iso, hoje) {
   let m = (b.getFullYear() - a.getFullYear()) * 12 + (b.getMonth() - a.getMonth()); if (b.getDate() < a.getDate()) m--; if (m < 0) return null;
   const y = Math.floor(m / 12), mm = m % 12; return (y ? y + ' a ' : '') + mm + ' m';
 }
+const MESES_RH_LONGO = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+function rhPeriodos(p, fer) {
+  const ds = p.ferias.slice().sort(); const util = d => { const w = new Date(d + 'T12:00:00').getDay(); return w !== 0 && w !== 6 && !fer.has(d); };
+  const out = []; let cur = null;
+  const entre = (a, b) => { const x = new Date(a + 'T12:00:00'); for (let i = 1; i < 400; i++) { x.setDate(x.getDate() + 1); const s = x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0'); if (s >= b) return true; if (util(s)) return false; } return true; };
+  ds.forEach(d => { if (cur && entre(cur.fim, d)) { cur.fim = d; cur.dias.push(d); } else { cur = { ini: d, fim: d, dias: [d] }; out.push(cur); } });
+  out.forEach(pr => { pr.uteis = pr.dias.filter(util).length; pr.mes = new Array(12).fill(0); pr.dias.filter(util).forEach(d => pr.mes[+d.slice(5, 7) - 1]++); });
+  return out;
+}
+function rhDM(iso) { return iso.slice(8) + '/' + iso.slice(5, 7); }
+function rhTxtPeriodo(pr) { return (pr.ini === pr.fim ? rhDM(pr.ini) : rhDM(pr.ini) + ' a ' + rhDM(pr.fim)) + ' — ' + pr.uteis + (pr.uteis === 1 ? ' dia útil' : ' dias úteis'); }
+function rhTipMes(p, pers, m) {
+  const ls = pers.filter(pr => pr.mes[m] > 0); if (!ls.length) return '';
+  return '<b>' + p.n + ' · ' + MESES_RH_LONGO[m] + '</b>\n' + ls.map(pr => rhTxtPeriodo(pr) + (pr.mes.filter(x => x > 0).length > 1 ? ' (' + pr.mes[m] + ' neste mês)' : '')).join('\n');
+}
+function rhTipAno(p, pers, tot) {
+  return '<b>' + p.n + ' · férias de ' + RH.ano + '</b>\n' + pers.map(rhTxtPeriodo).join('\n') + '\n<b>Total: ' + tot + ' dias úteis</b>' + (p.nota ? '\n' + p.nota : '');
+}
+function rhEsc(s) { return String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+function rhLigaCaixa() {
+  let tip = document.getElementById('rh-tip'); if (!tip) { tip = document.createElement('div'); tip.id = 'rh-tip'; document.body.appendChild(tip); }
+  const t = document.getElementById('rh-mapa'); if (!t || t.dataset.tip) return; t.dataset.tip = '1';
+  const mostra = (e) => { const c = e.target.closest('[data-tip]'); if (!c || c === t) { tip.style.display = 'none'; return; }
+    tip.innerHTML = c.getAttribute('data-tip').replace(/&lt;b&gt;/g, '<b>').replace(/&lt;\/b&gt;/g, '</b>'); tip.style.display = 'block';
+    const w = tip.offsetWidth, hgt = tip.offsetHeight; let x = e.clientX + 14, y = e.clientY + 14; if (x + w > window.innerWidth - 8) x = e.clientX - w - 14; if (y + hgt > window.innerHeight - 8) y = e.clientY - hgt - 14; tip.style.left = Math.max(8, x) + 'px'; tip.style.top = Math.max(8, y) + 'px'; };
+  t.addEventListener('mousemove', mostra); t.addEventListener('mouseover', mostra); t.addEventListener('click', mostra); t.addEventListener('mouseleave', () => { tip.style.display = 'none'; });
+  document.addEventListener('click', e => { if (!e.target.closest('#rh-mapa')) tip.style.display = 'none'; });
+}
 function buildRH() {
   const fer = new Set(RH.feriados || []), hoje = rhHoje();
   const linhas = RH.pessoas.map(p => ({ p, c: rhConta(p, fer, hoje), extra: false })).concat((RH.por_atribuir || []).map(p => ({ p, c: rhConta(p, fer, hoje), extra: true })));
@@ -948,10 +980,13 @@ function buildRH() {
   document.querySelector('#rh-mapa thead').innerHTML = '<tr><th>Colaborador</th>' + MESES_RH.map(m => `<th class="num">${m}</th>`).join('') + '<th class="num">Total</th></tr>';
   const mb = document.getElementById('rh-mapa-body'); mb.innerHTML = '';
   linhas.filter(l => l.c.uteis > 0).forEach(l => {
-    mb.innerHTML += `<tr${l.extra ? ' style="font-style:italic"' : ''}><td>${l.p.n}</td>${l.c.mes.map(v => v ? `<td class="num" style="background:rgba(232,255,71,${Math.min(0.85, 0.12 + v / 22)});color:${v >= 10 ? '#000' : 'inherit'}">${v}</td>` : '<td class="num" style="color:var(--muted)">·</td>').join('')}<td class="num"><b>${l.c.uteis}</b></td></tr>`;
+    const pers = rhPeriodos(l.p, fer);
+    const cel = l.c.mes.map((v, m) => v ? `<td class="num" data-tip="${rhEsc(rhTipMes(l.p, pers, m))}" style="background:rgba(232,255,71,${Math.min(0.85, 0.12 + v / 22)});color:${v >= 10 ? '#000' : 'inherit'}">${v}</td>` : '<td class="num" style="color:var(--muted)">·</td>').join('');
+    mb.innerHTML += `<tr${l.extra ? ' style="font-style:italic"' : ''}><td data-tip="${rhEsc(rhTipAno(l.p, pers, l.c.uteis))}">${l.p.n}</td>${cel}<td class="num" data-tip="${rhEsc(rhTipAno(l.p, pers, l.c.uteis))}"><b>${l.c.uteis}</b></td></tr>`;
   });
   mb.innerHTML += `<tr style="font-weight:600"><td>Total</td>${porMes.map(v => `<td class="num">${v || '·'}</td>`).join('')}<td class="num">${totU}</td></tr>`;
-  const nt = document.getElementById('rh-nota'); if (nt) nt.textContent = (RH.nota || '') + ' Gozados = dias úteis até hoje (' + hoje.slice(8) + '/' + hoje.slice(5, 7) + '/' + hoje.slice(0, 4) + ').';
+  rhLigaCaixa();
+  const nt = document.getElementById('rh-nota'); if (nt) nt.textContent = (RH.nota || '') + ' Passa o rato sobre um mês ou um nome para ver os períodos. Gozados = dias úteis até hoje (' + hoje.slice(8) + '/' + hoje.slice(5, 7) + '/' + hoje.slice(0, 4) + ').';
 }
 
 // ---- DADOS DE GESTÃO (custos e fichas): lidos do GitHub ao abrir; a cópia embutida é só um recurso ----
